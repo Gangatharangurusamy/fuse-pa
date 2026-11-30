@@ -1,0 +1,17 @@
+name: Evening Check-in
+
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger evening check-in
+        run: |
+          curl --fail --show-error --request POST \
+            "${{ secrets.RENDER_APP_URL }}/trigger/evening" \
+            --header "Authorization: Bearer ${{ secrets.TRIGGER_SECRET }}" \
+            --header "Content-Type: application/json"

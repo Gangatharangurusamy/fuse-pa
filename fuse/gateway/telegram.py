@@ -1,0 +1,79 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import httpx
+from groq import AsyncGroq
+
+from .adapters import normalize_telegram_update
+
+
+TELEGRAM_API = "https://api.telegram.org"
+MAX_MESSAGE_LENGTH = 4096
+
+
+async def register_webhook(bot_token: str, webhook_url: str, secret_token: str) -> bool:
+    if not webhook_url:
+        return False
+
+    async with httpx.AsyncClient(timeout=10) as client:
+        response = await client.post(
+            f"{TELEGRAM_API}/bot{bot_token}/setWebhook",
+            json={"url": webhook_url, "secret_token": secret_token},
+        )
+
+    if response.is_success:
+        data = response.json()
+        return bool(data.get("ok"))
+    return False
+
+
+async def send_message(bot_token: str, chat_id: int, text: str) -> None:
+    chunks = [text[index:index + MAX_MESSAGE_LENGTH] for index in range(0, len(text), MAX_MESSAGE_LENGTH)] or [""]
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        for chunk in chunks:
+            await client.post(
+                f"{TELEGRAM_API}/bot{bot_token}/sendMessage",
+                json={"chat_id": chat_id, "text": chunk},
+            )
+
+
+async def get_llm_reply(user_message: str, groq_api_key: str) -> str:
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%A, %d %B %Y")
+
+    try:
+        client = AsyncGroq(api_key=groq_api_key)
+        response = await client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Fuse, a smart and friendly personal AI assistant. "
+                        "Keep replies concise and helpful. "
+                        f"Today in India: {today}."
+                    ),
+                },
+                {"role": "user", "content": user_message},
+            ],
+            temperature=0.7,
+            max_tokens=500,
+        )
+        return response.choices[0].message.content or "I’m here, but I could not create a reply."
+    except Exception:
+        return "I’m having trouble reaching my AI service right now. Please try again shortly."
+
+
+async def handle_update(update: dict, settings) -> str | None:
+    message = normalize_telegram_update(update)
+
+    if message.user_id != settings.MY_TELEGRAM_USER_ID:
+        return None
+
+    if message.message_type == "text" and message.text:
+        return await get_llm_reply(message.text, settings.GROQ_API_KEY)
+
+    if message.message_type == "voice":
+        return "Voice notes coming in the next update!"
+
+    return None

@@ -1,0 +1,17 @@
+name: Heartbeat
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger heartbeat
+        run: |
+          curl --fail --show-error --request POST \
+            "${{ secrets.RENDER_APP_URL }}/trigger/heartbeat" \
+            --header "Authorization: Bearer ${{ secrets.TRIGGER_SECRET }}" \
+            --header "Content-Type: application/json"

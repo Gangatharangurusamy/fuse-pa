@@ -1,0 +1,31 @@
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    TELEGRAM_BOT_TOKEN: str = Field(..., min_length=1)
+    TELEGRAM_WEBHOOK_SECRET: str = Field(..., min_length=32)
+    MY_TELEGRAM_USER_ID: int
+    GROQ_API_KEY: str = Field(..., min_length=1)
+    TRIGGER_SECRET: str = Field(..., min_length=32)
+    APP_HOST: str = ""
+
+    @field_validator("APP_HOST")
+    @classmethod
+    def normalize_app_host(cls, value: str) -> str:
+        return value.strip().rstrip("/")
+
+    @property
+    def webhook_url(self) -> str:
+        if not self.APP_HOST:
+            return ""
+        return f"{self.APP_HOST}/webhook/telegram"
+
+
+settings = Settings()
