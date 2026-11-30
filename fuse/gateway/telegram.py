@@ -38,13 +38,13 @@ async def send_message(bot_token: str, chat_id: int, text: str) -> None:
             )
 
 
-async def get_llm_reply(user_message: str, groq_api_key: str) -> str:
+async def get_llm_reply(user_message: str, groq_api_key: str, groq_model: str = "qwen/qwen3.8-27b") -> str:
     today = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%A, %d %B %Y")
 
     try:
         client = AsyncGroq(api_key=groq_api_key)
         response = await client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model=groq_model,
             messages=[
                 {
                     "role": "system",
@@ -71,7 +71,7 @@ async def handle_update(update: dict, settings) -> str | None:
         return None
 
     if message.message_type == "text" and message.text:
-        return await get_llm_reply(message.text, settings.GROQ_API_KEY)
+        return await get_llm_reply(message.text, settings.GROQ_API_KEY, settings.GROQ_MODEL)
 
     if message.message_type == "voice":
         return "Voice notes coming in the next update!"
