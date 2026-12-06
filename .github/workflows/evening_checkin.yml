@@ -1,8 +1,6 @@
 name: Evening Check-in
 
 on:
-  schedule:
-    - cron: "0 16 * * *"
   workflow_dispatch:
 
 jobs:
