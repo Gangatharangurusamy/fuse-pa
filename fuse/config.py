@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     TELEGRAM_WEBHOOK_SECRET: str = Field(..., min_length=32)
     MY_TELEGRAM_USER_ID: int
     GROQ_API_KEY: str = Field(..., min_length=1)
+    GROQ_MODEL: str = "qwen/qwen3.8-27b"
     TRIGGER_SECRET: str = Field(..., min_length=32)
     APP_HOST: str = ""
 
