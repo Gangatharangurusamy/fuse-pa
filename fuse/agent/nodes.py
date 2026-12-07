@@ -1,0 +1,81 @@
+from datetime import date
+
+from langchain_core.messages import AIMessage
+from langchain_groq import ChatGroq
+
+from agent.tools.memory_tools import current_session as memory_session, current_user_id as memory_user_id
+from agent.tools.task_tools import current_user_id as task_user_id
+from config import settings
+from database.connection import get_async_session
+from memory.manager import get_or_create_user, get_user_context, log_conversation_turn, search_past_context
+
+
+async def load_context_node(state):
+    telegram_id = state["user_id"]
+    async with get_async_session() as session:
+        user = await get_or_create_user(telegram_id, session)
+        await session.commit()
+
+        last_message = ""
+        if state["messages"]:
+            last_message = getattr(state["messages"][-1], "content", "")
+
+        user_context = await get_user_context(user.id, session)
+        retrieved = await search_past_context(user.id, str(last_message))
+
+        memory_user_id.set(user.id)
+        memory_session.set(session)
+        task_user_id.set(user.id)
+
+        return {
+            "user_id": user.id,
+            "user_context": user_context,
+            "retrieved_memories": retrieved,
+        }
+
+
+async def llm_node(state):
+    from agent.graph import all_tools
+
+    system_prompt = f"""You are Fuse, a smart and friendly personal AI assistant.
+
+User context:
+{state.get('user_context', '')}
+
+{state.get('retrieved_memories', '')}
+
+Today: {date.today().strftime('%A, %B %d, %Y')}
+
+Use tools when the user asks to create, list, update, complete, or delete tasks,
+or save or search notes and memories. Reply concisely and warmly."""
+
+    model = ChatGroq(
+        groq_api_key=settings.GROQ_API_KEY,
+        model=settings.GROQ_MODEL,
+        temperature=0.7,
+    ).bind_tools(all_tools)
+
+    messages = [{"role": "system", "content": system_prompt}, *state["messages"]]
+    response = await model.ainvoke(messages)
+    return {"messages": [response]}
+
+
+async def log_node(state):
+    telegram_id = state.get("telegram_chat_id")
+    user_id = state["user_id"]
+
+    human_message = None
+    ai_message = None
+    for message in state["messages"]:
+        if message.type == "human":
+            human_message = message
+        elif message.type == "ai" and not getattr(message, "tool_calls", None):
+            ai_message = message
+
+    async with get_async_session() as session:
+        if human_message:
+            await log_conversation_turn(user_id, "user", str(human_message.content), session)
+        if ai_message:
+            await log_conversation_turn(user_id, "assistant", str(ai_message.content), session)
+        await session.commit()
+    return {}

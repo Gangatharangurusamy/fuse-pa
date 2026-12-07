@@ -71,7 +71,9 @@ async def handle_update(update: dict, settings) -> str | None:
         return None
 
     if message.message_type == "text" and message.text:
-        return await get_llm_reply(message.text, settings.GROQ_API_KEY, settings.GROQ_MODEL)
+        from agent.graph import run_agent
+
+        return await run_agent(message.user_id, message.chat_id, message.text)
 
     if message.message_type == "voice":
         return "Voice notes coming in the next update!"

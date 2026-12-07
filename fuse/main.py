@@ -4,10 +4,16 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 
 from config import settings
 from gateway.telegram import handle_update, register_webhook, send_message
+from database.connection import init_database
+from memory.vector import ensure_collection
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.DATABASE_URL:
+        init_database()
+    if settings.QDRANT_URL and settings.QDRANT_API_KEY:
+        ensure_collection()
     if settings.webhook_url:
         await register_webhook(
             settings.TELEGRAM_BOT_TOKEN,
