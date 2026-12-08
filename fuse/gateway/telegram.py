@@ -72,8 +72,10 @@ async def handle_update(update: dict, settings) -> str | None:
 
     if message.message_type == "text" and message.text:
         from agent.graph import run_agent
-
-        return await run_agent(message.user_id, message.chat_id, message.text)
+        try:
+            return await run_agent(message.user_id, message.chat_id, message.text)
+        except Exception:
+            return "I hit a temporary issue while processing your request. Please try again in a moment."
 
     if message.message_type == "voice":
         return "Voice notes coming in the next update!"
