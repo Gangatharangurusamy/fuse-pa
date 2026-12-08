@@ -1,10 +1,13 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
 from groq import AsyncGroq
+from sqlalchemy import select
 
 from .adapters import normalize_telegram_update
+from database.connection import get_async_session
+from database.models import Note, Task, User
 
 
 TELEGRAM_API = "https://api.telegram.org"
@@ -71,6 +74,10 @@ async def handle_update(update: dict, settings) -> str | None:
         return None
 
     if message.message_type == "text" and message.text:
+        direct_reply = await handle_direct_command(message.text, message.user_id)
+        if direct_reply:
+            return direct_reply
+
         from agent.graph import run_agent
         try:
             return await run_agent(message.user_id, message.chat_id, message.text)
@@ -83,5 +90,65 @@ async def handle_update(update: dict, settings) -> str | None:
 
     if message.message_type == "voice":
         return "Voice notes coming in the next update!"
+
+    return None
+
+
+async def handle_direct_command(text: str, telegram_id: int) -> str | None:
+    lower = text.lower().strip()
+
+    async with get_async_session() as session:
+        result = await session.execute(select(User).where(User.telegram_id == telegram_id))
+        user = result.scalar_one_or_none()
+        if user is None:
+            user = User(telegram_id=telegram_id, profile_json={}, registration_status="approved")
+            session.add(user)
+            await session.flush()
+
+        if lower.startswith(("list task", "show task", "what are pending", "what is pending")):
+            result = await session.execute(
+                select(Task)
+                .where(Task.user_id == user.id, Task.done.is_(False))
+                .order_by(Task.important.desc(), Task.due_date.asc().nulls_last())
+            )
+            tasks = result.scalars().all()
+            if not tasks:
+                await session.commit()
+                return "No pending tasks."
+            lines = ["Pending tasks:"]
+            for task in tasks:
+                marker = "⭐ " if task.important else ""
+                due = f" — due {task.due_date.isoformat()}" if task.due_date else ""
+                lines.append(f"- [{task.id}] {marker}{task.title}{due}")
+            await session.commit()
+            return "\n".join(lines)
+
+        if lower.startswith(("add task", "create task", "remind me", "remember to")):
+            title = text
+            for prefix in ("add task:", "add task", "create task:", "create task", "remind me to", "remember to"):
+                if lower.startswith(prefix):
+                    title = text[len(prefix):].strip(" :,-")
+                    break
+            important = "important" in lower or "urgent" in lower or "critical" in lower
+            due = date.today() + timedelta(days=1) if "tomorrow" in lower else None
+            task = Task(user_id=user.id, title=title, due_date=due, important=important)
+            session.add(task)
+            await session.commit()
+            due_text = f" due {due.isoformat()}" if due else ""
+            marker = " as important" if important else ""
+            return f"Task saved{marker}: {title}{due_text}"
+
+        if lower.startswith(("save note", "important note", "remember this", "note:")):
+            content = text
+            for prefix in ("save note:", "save note", "important note:", "important note", "remember this:", "remember this", "note:"):
+                if lower.startswith(prefix):
+                    content = text[len(prefix):].strip(" :,-")
+                    break
+            important = lower.startswith("important note") or "important" in lower
+            note = Note(user_id=user.id, content=content, important=important)
+            session.add(note)
+            await session.commit()
+            marker = "important " if important else ""
+            return f"Saved {marker}note: {content}"
 
     return None
