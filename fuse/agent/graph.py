@@ -1,7 +1,4 @@
-from collections.abc import Iterator
-
 from langchain_core.messages import AIMessage, HumanMessage
-from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
@@ -48,24 +45,18 @@ def route_after_llm(state: AgentState) -> str:
 builder.add_conditional_edges("llm", route_after_llm)
 builder.add_edge("tools", "llm")
 
-_checkpointer_cm: Iterator[PostgresSaver] | None = None
-checkpointer: PostgresSaver | None = None
 graph = None
 
 
 def get_graph():
-    global _checkpointer_cm, checkpointer, graph
+    global graph
     if graph is not None:
         return graph
 
-    if not settings.DATABASE_SYNC_URL:
-        raise RuntimeError("DATABASE_SYNC_URL is not configured")
+    if not settings.DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not configured")
 
-    # `from_conn_string` returns an iterator/context-manager in this package version.
-    _checkpointer_cm = PostgresSaver.from_conn_string(settings.DATABASE_SYNC_URL)
-    checkpointer = _checkpointer_cm.__enter__()
-    checkpointer.setup()
-    graph = builder.compile(checkpointer=checkpointer)
+    graph = builder.compile()
     return graph
 
 
