@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from sqlalchemy import text
 
 from config import settings
 from gateway.telegram import handle_update, register_webhook, send_message
@@ -15,6 +16,7 @@ async def lifespan(app: FastAPI):
         database_connection.init_database()
         async with database_connection.async_engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
+            await connection.execute(text("ALTER TABLE users ALTER COLUMN telegram_id TYPE BIGINT"))
     if settings.QDRANT_URL and settings.QDRANT_API_KEY:
         ensure_collection()
     if settings.webhook_url:
