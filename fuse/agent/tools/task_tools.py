@@ -22,7 +22,7 @@ def parse_due_date(value: str | None):
 
 @tool
 async def create_task(title: str, due_date: str | None = None, important: bool = False, description: str = "") -> str:
-    """Create a task for the current user."""
+    """Create a task for the current user. Use this when the user asks to add, create, plan, schedule, or remind themselves to do something. Infer important=true only for explicit urgency or importance."""
     user_id = current_user_id.get()
     async with get_async_session() as session:
         task = Task(
@@ -44,7 +44,7 @@ async def create_task(title: str, due_date: str | None = None, important: bool =
 
 @tool
 async def list_pending_tasks(show_important_only: bool = False) -> str:
-    """List pending tasks for the current user."""
+    """List pending, incomplete, open, due, or remaining tasks for the current user. Use this for questions such as what is due, what is left to do, what needs completion, or did you remember tomorrow's tasks."""
     user_id = current_user_id.get()
     async with get_async_session() as session:
         query = select(Task).where(Task.user_id == user_id, Task.done.is_(False))

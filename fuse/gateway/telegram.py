@@ -105,7 +105,7 @@ async def handle_direct_command(text: str, telegram_id: int) -> str | None:
             session.add(user)
             await session.flush()
 
-        if lower.startswith(("list task", "show task", "what are pending", "what is pending")):
+        if lower.startswith(("list task", "show task", "what are pending", "what is pending")) or is_task_list_intent(text):
             result = await session.execute(
                 select(Task)
                 .where(Task.user_id == user.id, Task.done.is_(False))
@@ -123,14 +123,21 @@ async def handle_direct_command(text: str, telegram_id: int) -> str | None:
             await session.commit()
             return "\n".join(lines)
 
-        if lower.startswith(("add task", "create task", "remind me", "remember to")):
+        task_create_markers = ("add task", "create task", "new task", "remind me", "remember to", "i need to", "i have to")
+        if lower.startswith(task_create_markers):
             title = text
-            for prefix in ("add task:", "add task", "create task:", "create task", "remind me to", "remember to"):
+            for prefix in ("add task:", "add task", "create task:", "create task", "new task:", "new task", "remind me to", "remind me", "remember to", "i need to", "i have to"):
                 if lower.startswith(prefix):
                     title = text[len(prefix):].strip(" :,-")
                     break
             important = "important" in lower or "urgent" in lower or "critical" in lower
-            due = date.today() + timedelta(days=1) if "tomorrow" in lower else None
+            due = None
+            if "tomorrow" in lower:
+                due = date.today() + timedelta(days=1)
+            elif "today" in lower:
+                due = date.today()
+            else:
+                due = None
             task = Task(user_id=user.id, title=title, due_date=due, important=important)
             session.add(task)
             await session.commit()
@@ -138,9 +145,10 @@ async def handle_direct_command(text: str, telegram_id: int) -> str | None:
             marker = " as important" if important else ""
             return f"Task saved{marker}: {title}{due_text}"
 
-        if lower.startswith(("save note", "important note", "remember this", "note:")):
+        note_markers = ("save note", "important note", "remember this", "note:", "make a note", "store this")
+        if lower.startswith(note_markers):
             content = text
-            for prefix in ("save note:", "save note", "important note:", "important note", "remember this:", "remember this", "note:"):
+            for prefix in ("save note:", "save note", "important note:", "important note", "remember this:", "remember this", "make a note:", "make a note", "store this:", "store this", "note:"):
                 if lower.startswith(prefix):
                     content = text[len(prefix):].strip(" :,-")
                     break
@@ -152,3 +160,21 @@ async def handle_direct_command(text: str, telegram_id: int) -> str | None:
             return f"Saved {marker}note: {content}"
 
     return None
+
+
+def is_task_list_intent(text: str) -> bool:
+    lower = text.lower().strip()
+    list_markers = (
+        "list", "show", "pending", "incomplete", "not done",
+        "open task", "due", "remaining", "what do i have",
+        "did you remember", "remind me what", "what am i supposed to do",
+    )
+    task_words = ("task", "tasks", "pending", "due", "tomorrow", "today", "remaining", "todo")
+    return (
+        lower.startswith(("list task", "show task", "what are pending", "what is pending", "show everything incomplete", "show incomplete"))
+        or (
+            any(marker in lower for marker in list_markers)
+            and any(word in lower for word in task_words)
+        )
+        or ("show" in lower and "incomplete" in lower)
+    )
