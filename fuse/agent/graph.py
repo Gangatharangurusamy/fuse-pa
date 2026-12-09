@@ -8,6 +8,7 @@ from agent.tools.memory_tools import list_notes, save_note, search_memory
 from agent.tools.task_tools import (
     create_task,
     delete_task,
+    delete_all_tasks,
     list_pending_tasks,
     mark_task_done,
     update_task,
@@ -20,6 +21,7 @@ all_tools = [
     mark_task_done,
     update_task,
     delete_task,
+    delete_all_tasks,
     save_note,
     list_notes,
     search_memory,

@@ -1,4 +1,6 @@
-from datetime import date, datetime, timedelta
+import logging
+import traceback
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -9,6 +11,9 @@ from .adapters import normalize_telegram_update
 
 TELEGRAM_API = "https://api.telegram.org"
 MAX_MESSAGE_LENGTH = 4096
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 async def register_webhook(bot_token: str, webhook_url: str, secret_token: str) -> bool:
@@ -75,6 +80,8 @@ async def handle_update(update: dict, settings) -> str | None:
         try:
             return await run_agent(message.user_id, message.chat_id, message.text)
         except Exception:
+            logging.error("LangGraph agent failed for Telegram user %s", message.user_id)
+            logging.error(traceback.format_exc())
             return "I hit a temporary issue while processing that request. Please try again in a moment."
 
     if message.message_type == "voice":

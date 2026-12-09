@@ -1,5 +1,7 @@
 from contextvars import ContextVar
 from datetime import datetime
+import logging
+import traceback
 
 from langchain_core.tools import tool
 from sqlalchemy import select
@@ -127,3 +129,21 @@ async def delete_task(task_title_or_id: str) -> str:
         await session.delete(task)
         await session.commit()
     return f"Task deleted: {title}"
+
+
+@tool
+async def delete_all_tasks(important_only: bool = False) -> str:
+    """Delete all pending tasks for the current user. Args: important_only (only delete important tasks). Use only when the user clearly asks to delete all tasks."""
+    user_id = current_user_id.get()
+    async with get_async_session() as session:
+        query = select(Task).where(Task.user_id == user_id, Task.done.is_(False))
+        if important_only:
+            query = query.where(Task.important.is_(True))
+        result = await session.execute(query)
+        tasks = result.scalars().all()
+        if not tasks:
+            return "No pending tasks to delete."
+        for task in tasks:
+            await session.delete(task)
+        await session.commit()
+        return f"Deleted {len(tasks)} pending task(s)."

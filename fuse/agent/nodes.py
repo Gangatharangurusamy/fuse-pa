@@ -49,7 +49,8 @@ Today: {date.today().strftime('%A, %B %d, %Y')}
 Use tools deliberately:
 - create_task for reminders, plans, assignments, or anything needing completion
 - list_pending_tasks for pending, incomplete, due, remaining, or tomorrow's tasks
-- mark_task_done/update_task/delete_task for task modifications
+- mark_task_done/update_task/delete_task for single-task modifications
+- delete_all_tasks only when the user clearly asks to delete all or every pending task
 - save_note for information the user asks to remember
 - list_notes when asked to list, show, or review saved notes
 - search_memory for semantic recall of past notes or memories

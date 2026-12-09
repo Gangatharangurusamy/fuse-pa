@@ -8,6 +8,7 @@ def test_required_tools_are_registered():
     assert "save_note" in names
     assert "list_notes" in names
     assert "search_memory" in names
+    assert "delete_all_tasks" in names
 
 
 def test_task_tool_descriptions_mention_natural_intents():
