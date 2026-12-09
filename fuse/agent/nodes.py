@@ -46,8 +46,17 @@ User context:
 
 Today: {date.today().strftime('%A, %B %d, %Y')}
 
-Use tools when the user asks to create, list, update, complete, or delete tasks,
-or save or search notes and memories. Reply concisely and warmly."""
+Use tools deliberately:
+- create_task for reminders, plans, assignments, or anything needing completion
+- list_pending_tasks for pending, incomplete, due, remaining, or tomorrow's tasks
+- mark_task_done/update_task/delete_task for task modifications
+- save_note for information the user asks to remember
+- list_notes when asked to list, show, or review saved notes
+- search_memory for semantic recall of past notes or memories
+
+Infer important=true only when the user explicitly says important, urgent, or critical.
+Infer due_date in YYYY-MM-DD; today means today and tomorrow means tomorrow.
+Reply concisely and warmly after tool calls."""
 
     model = ChatGroq(
         groq_api_key=settings.GROQ_API_KEY,

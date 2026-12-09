@@ -3,11 +3,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from groq import AsyncGroq
-from sqlalchemy import select
 
 from .adapters import normalize_telegram_update
-from database.connection import get_async_session
-from database.models import Note, Task, User
 
 
 TELEGRAM_API = "https://api.telegram.org"
@@ -74,107 +71,13 @@ async def handle_update(update: dict, settings) -> str | None:
         return None
 
     if message.message_type == "text" and message.text:
-        direct_reply = await handle_direct_command(message.text, message.user_id)
-        if direct_reply:
-            return direct_reply
-
         from agent.graph import run_agent
         try:
             return await run_agent(message.user_id, message.chat_id, message.text)
         except Exception:
-            return await get_llm_reply(
-                message.text,
-                settings.GROQ_API_KEY,
-                settings.GROQ_MODEL,
-            )
+            return "I hit a temporary issue while processing that request. Please try again in a moment."
 
     if message.message_type == "voice":
         return "Voice notes coming in the next update!"
 
     return None
-
-
-async def handle_direct_command(text: str, telegram_id: int) -> str | None:
-    lower = text.lower().strip()
-
-    async with get_async_session() as session:
-        result = await session.execute(select(User).where(User.telegram_id == telegram_id))
-        user = result.scalar_one_or_none()
-        if user is None:
-            user = User(telegram_id=telegram_id, profile_json={}, registration_status="approved")
-            session.add(user)
-            await session.flush()
-
-        if lower.startswith(("list task", "show task", "what are pending", "what is pending")) or is_task_list_intent(text):
-            result = await session.execute(
-                select(Task)
-                .where(Task.user_id == user.id, Task.done.is_(False))
-                .order_by(Task.important.desc(), Task.due_date.asc().nulls_last())
-            )
-            tasks = result.scalars().all()
-            if not tasks:
-                await session.commit()
-                return "No pending tasks."
-            lines = ["Pending tasks:"]
-            for task in tasks:
-                marker = "⭐ " if task.important else ""
-                due = f" — due {task.due_date.isoformat()}" if task.due_date else ""
-                lines.append(f"- [{task.id}] {marker}{task.title}{due}")
-            await session.commit()
-            return "\n".join(lines)
-
-        task_create_markers = ("add task", "create task", "new task", "remind me", "remember to", "i need to", "i have to")
-        if lower.startswith(task_create_markers):
-            title = text
-            for prefix in ("add task:", "add task", "create task:", "create task", "new task:", "new task", "remind me to", "remind me", "remember to", "i need to", "i have to"):
-                if lower.startswith(prefix):
-                    title = text[len(prefix):].strip(" :,-")
-                    break
-            important = "important" in lower or "urgent" in lower or "critical" in lower
-            due = None
-            if "tomorrow" in lower:
-                due = date.today() + timedelta(days=1)
-            elif "today" in lower:
-                due = date.today()
-            else:
-                due = None
-            task = Task(user_id=user.id, title=title, due_date=due, important=important)
-            session.add(task)
-            await session.commit()
-            due_text = f" due {due.isoformat()}" if due else ""
-            marker = " as important" if important else ""
-            return f"Task saved{marker}: {title}{due_text}"
-
-        note_markers = ("save note", "important note", "remember this", "note:", "make a note", "store this")
-        if lower.startswith(note_markers):
-            content = text
-            for prefix in ("save note:", "save note", "important note:", "important note", "remember this:", "remember this", "make a note:", "make a note", "store this:", "store this", "note:"):
-                if lower.startswith(prefix):
-                    content = text[len(prefix):].strip(" :,-")
-                    break
-            important = lower.startswith("important note") or "important" in lower
-            note = Note(user_id=user.id, content=content, important=important)
-            session.add(note)
-            await session.commit()
-            marker = "important " if important else ""
-            return f"Saved {marker}note: {content}"
-
-    return None
-
-
-def is_task_list_intent(text: str) -> bool:
-    lower = text.lower().strip()
-    list_markers = (
-        "list", "show", "pending", "incomplete", "not done",
-        "open task", "due", "remaining", "what do i have",
-        "did you remember", "remind me what", "what am i supposed to do",
-    )
-    task_words = ("task", "tasks", "pending", "due", "tomorrow", "today", "remaining", "todo")
-    return (
-        lower.startswith(("list task", "show task", "what are pending", "what is pending", "show everything incomplete", "show incomplete"))
-        or (
-            any(marker in lower for marker in list_markers)
-            and any(word in lower for word in task_words)
-        )
-        or ("show" in lower and "incomplete" in lower)
-    )

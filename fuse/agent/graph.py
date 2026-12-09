@@ -1,11 +1,10 @@
 from langchain_core.messages import AIMessage, HumanMessage
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from agent.nodes import llm_node, load_context_node, log_node
 from agent.state import AgentState
-from agent.tools.memory_tools import save_note, search_memory
+from agent.tools.memory_tools import list_notes, save_note, search_memory
 from agent.tools.task_tools import (
     create_task,
     delete_task,
@@ -22,6 +21,7 @@ all_tools = [
     update_task,
     delete_task,
     save_note,
+    list_notes,
     search_memory,
 ]
 

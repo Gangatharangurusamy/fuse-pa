@@ -1,13 +1,19 @@
-from gateway.telegram import is_task_list_intent
+from agent.graph import all_tools
 
 
-def test_natural_pending_task_queries():
-    assert is_task_list_intent("List all my pending tasks")
-    assert is_task_list_intent("What do I have to do tomorrow?")
-    assert is_task_list_intent("Did you remember what I have to do tomorrow?")
-    assert is_task_list_intent("Show everything that is incomplete")
+def test_required_tools_are_registered():
+    names = {tool.name for tool in all_tools}
+    assert "create_task" in names
+    assert "list_pending_tasks" in names
+    assert "save_note" in names
+    assert "list_notes" in names
+    assert "search_memory" in names
 
 
-def test_non_task_question_is_not_list_intent():
-    assert not is_task_list_intent("Tell me a joke")
-    assert not is_task_list_intent("What is the weather?")
+def test_task_tool_descriptions_mention_natural_intents():
+    tools = {tool.name: tool for tool in all_tools}
+    create_description = tools["create_task"].description.lower()
+    list_description = tools["list_pending_tasks"].description.lower()
+    assert "remind" in create_description
+    assert "pending" in list_description
+    assert "tomorrow" in list_description
