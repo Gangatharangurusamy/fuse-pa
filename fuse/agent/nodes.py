@@ -1,10 +1,7 @@
 from datetime import date
 
-from langchain_core.messages import AIMessage
 from langchain_groq import ChatGroq
 
-from agent.tools.memory_tools import current_session as memory_session, current_user_id as memory_user_id
-from agent.tools.task_tools import current_user_id as task_user_id
 from config import settings
 from database.connection import get_async_session
 from memory.manager import get_or_create_user, get_user_context, log_conversation_turn, search_past_context
@@ -22,10 +19,6 @@ async def load_context_node(state):
 
         user_context = await get_user_context(user.id, session)
         retrieved = await search_past_context(user.id, str(last_message))
-
-        memory_user_id.set(user.id)
-        memory_session.set(session)
-        task_user_id.set(user.id)
 
         return {
             "user_id": user.id,

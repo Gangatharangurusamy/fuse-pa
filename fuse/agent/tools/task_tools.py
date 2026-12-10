@@ -1,16 +1,31 @@
-from contextvars import ContextVar
 from datetime import datetime
-import logging
-import traceback
 
+from langchain_core.runnables.config import RunnableConfig
 from langchain_core.tools import tool
 from sqlalchemy import select
 
 from database.connection import get_async_session
-from database.models import Task
+from database.models import Task, User
 from memory.vector import upsert_memory
 
-current_user_id: ContextVar[int] = ContextVar("task_current_user_id")
+
+async def resolve_current_user_id(config: RunnableConfig | None) -> int:
+    """Resolve the Neon internal user ID from the LangGraph thread ID."""
+    if not config:
+        raise RuntimeError("Missing LangGraph tool config")
+    thread_id = config.get("configurable", {}).get("thread_id")
+    if not thread_id:
+        raise RuntimeError("Missing LangGraph thread_id")
+
+    async with get_async_session() as session:
+        result = await session.execute(select(User).where(User.telegram_id == int(thread_id)))
+        user = result.scalar_one_or_none()
+        if user is None:
+            user = User(telegram_id=int(thread_id), profile_json={}, registration_status="approved")
+            session.add(user)
+            await session.flush()
+        await session.commit()
+        return user.id
 
 
 def parse_due_date(value: str | None):
@@ -23,9 +38,9 @@ def parse_due_date(value: str | None):
 
 
 @tool
-async def create_task(title: str, due_date: str | None = None, important: bool = False, description: str = "") -> str:
+async def create_task(title: str, due_date: str | None = None, important: bool = False, description: str = "", config: RunnableConfig | None = None) -> str:
     """Create a task for the current user. Use this when the user asks to add, create, plan, schedule, or remind themselves to do something. Infer important=true only for explicit urgency or importance."""
-    user_id = current_user_id.get()
+    user_id = await resolve_current_user_id(config)
     async with get_async_session() as session:
         task = Task(
             user_id=user_id,
@@ -45,9 +60,9 @@ async def create_task(title: str, due_date: str | None = None, important: bool =
 
 
 @tool
-async def list_pending_tasks(show_important_only: bool = False) -> str:
+async def list_pending_tasks(show_important_only: bool = False, config: RunnableConfig | None = None) -> str:
     """List pending, incomplete, open, due, or remaining tasks for the current user. Use this for questions such as what is due, what is left to do, what needs completion, or did you remember tomorrow's tasks."""
-    user_id = current_user_id.get()
+    user_id = await resolve_current_user_id(config)
     async with get_async_session() as session:
         query = select(Task).where(Task.user_id == user_id, Task.done.is_(False))
         if show_important_only:
@@ -84,9 +99,9 @@ async def find_task(session, user_id: int, task_title_or_id: str) -> Task | None
 
 
 @tool
-async def mark_task_done(task_title_or_id: str) -> str:
+async def mark_task_done(task_title_or_id: str, config: RunnableConfig | None = None) -> str:
     """Mark a task complete by numeric ID or title keyword."""
-    user_id = current_user_id.get()
+    user_id = await resolve_current_user_id(config)
     async with get_async_session() as session:
         task = await find_task(session, user_id, task_title_or_id)
         if task is None:
@@ -99,9 +114,9 @@ async def mark_task_done(task_title_or_id: str) -> str:
 
 
 @tool
-async def update_task(task_title_or_id: str, new_title: str | None = None, new_due_date: str | None = None, make_important: bool | None = None) -> str:
+async def update_task(task_title_or_id: str, new_title: str | None = None, new_due_date: str | None = None, make_important: bool | None = None, config: RunnableConfig | None = None) -> str:
     """Update a task's title, due date, or importance."""
-    user_id = current_user_id.get()
+    user_id = await resolve_current_user_id(config)
     async with get_async_session() as session:
         task = await find_task(session, user_id, task_title_or_id)
         if task is None:
@@ -118,9 +133,9 @@ async def update_task(task_title_or_id: str, new_title: str | None = None, new_d
 
 
 @tool
-async def delete_task(task_title_or_id: str) -> str:
+async def delete_task(task_title_or_id: str, config: RunnableConfig | None = None) -> str:
     """Delete a task by numeric ID or title keyword."""
-    user_id = current_user_id.get()
+    user_id = await resolve_current_user_id(config)
     async with get_async_session() as session:
         task = await find_task(session, user_id, task_title_or_id)
         if task is None:
@@ -132,9 +147,9 @@ async def delete_task(task_title_or_id: str) -> str:
 
 
 @tool
-async def delete_all_tasks(important_only: bool = False) -> str:
+async def delete_all_tasks(important_only: bool = False, config: RunnableConfig | None = None) -> str:
     """Delete all pending tasks for the current user. Args: important_only (only delete important tasks). Use only when the user clearly asks to delete all tasks."""
-    user_id = current_user_id.get()
+    user_id = await resolve_current_user_id(config)
     async with get_async_session() as session:
         query = select(Task).where(Task.user_id == user_id, Task.done.is_(False))
         if important_only:
