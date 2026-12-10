@@ -6,14 +6,16 @@ from database.connection import get_async_session
 from database.models import Note, User
 from memory.manager import search_past_context
 from memory.vector import upsert_memory
+from config import settings
 
 
 async def resolve_memory_user_id(config: RunnableConfig | None) -> int:
     if not config:
         raise RuntimeError("Missing LangGraph tool config")
     thread_id = config.get("configurable", {}).get("thread_id")
+
     if not thread_id:
-        raise RuntimeError("Missing LangGraph thread_id")
+        thread_id = str(settings.MY_TELEGRAM_USER_ID)
 
     async with get_async_session() as session:
         result = await session.execute(select(User).where(User.telegram_id == int(thread_id)))
