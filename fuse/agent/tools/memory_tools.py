@@ -12,7 +12,9 @@ from config import settings
 async def resolve_memory_user_id(config: RunnableConfig | None) -> int:
     if not config:
         raise RuntimeError("Missing LangGraph tool config")
-    thread_id = config.get("configurable", {}).get("thread_id")
+    thread_id = None
+    if config:
+        thread_id = config.get("configurable", {}).get("thread_id")
 
     if not thread_id:
         thread_id = str(settings.MY_TELEGRAM_USER_ID)
