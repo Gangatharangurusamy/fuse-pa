@@ -65,3 +65,79 @@ async def search_memory(query: str) -> str:
     user_id = await resolve_memory_user_id()
     result = await search_past_context(user_id, query)
     return result or "No relevant memories found."
+
+
+@tool
+async def update_note(note_id_or_keyword: str, new_content: str | None = None, make_important: bool | None = None, new_tags: str | None = None) -> str:
+    """Update a note by numeric ID or keyword. Change content, importance, or tags."""
+    user_id = await resolve_memory_user_id()
+    async with get_async_session() as session:
+        if note_id_or_keyword.isdigit():
+            result = await session.execute(
+                select(Note).where(Note.id == int(note_id_or_keyword), Note.user_id == user_id)
+            )
+            note = result.scalar_one_or_none()
+        else:
+            result = await session.execute(
+                select(Note)
+                .where(Note.user_id == user_id, Note.content.ilike(f"%{note_id_or_keyword}%"))
+                .order_by(Note.created_at.desc())
+                .limit(1)
+            )
+            note = result.scalar_one_or_none()
+
+        if note is None:
+            return "Note not found."
+        if new_content:
+            note.content = new_content
+        if make_important is not None:
+            note.important = make_important
+        if new_tags is not None:
+            note.tags = new_tags
+        await session.commit()
+        return f"Note updated: {note.content}"
+
+
+@tool
+async def delete_note(note_id_or_keyword: str) -> str:
+    """Delete a note by numeric ID or keyword. Use when the user explicitly asks to delete or remove a note."""
+    user_id = await resolve_memory_user_id()
+    async with get_async_session() as session:
+        if note_id_or_keyword.isdigit():
+            result = await session.execute(
+                select(Note).where(Note.id == int(note_id_or_keyword), Note.user_id == user_id)
+            )
+            note = result.scalar_one_or_none()
+        else:
+            result = await session.execute(
+                select(Note)
+                .where(Note.user_id == user_id, Note.content.ilike(f"%{note_id_or_keyword}%"))
+                .order_by(Note.created_at.desc())
+                .limit(1)
+            )
+            note = result.scalar_one_or_none()
+
+        if note is None:
+            return "Note not found."
+        content = note.content
+        await session.delete(note)
+        await session.commit()
+        return f"Note deleted: {content}"
+
+
+@tool
+async def delete_notes_by_keyword(keyword: str) -> str:
+    """Delete all notes whose content contains a keyword. Use only after a clear request to delete matching notes."""
+    user_id = await resolve_memory_user_id()
+    async with get_async_session() as session:
+        result = await session.execute(
+            select(Note)
+            .where(Note.user_id == user_id, Note.content.ilike(f"%{keyword}%"))
+        )
+        notes = result.scalars().all()
+        if not notes:
+            return f"No notes found matching '{keyword}'."
+        for note in notes:
+            await session.delete(note)
+        await session.commit()
+        return f"Deleted {len(notes)} note(s) matching '{keyword}'."

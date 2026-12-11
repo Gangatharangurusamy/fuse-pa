@@ -5,7 +5,14 @@ from langgraph.prebuilt import ToolNode
 
 from agent.nodes import llm_node, load_context_node, log_node
 from agent.state import AgentState
-from agent.tools.memory_tools import list_notes, save_note, search_memory
+from agent.tools.memory_tools import (
+    delete_note,
+    delete_notes_by_keyword,
+    list_notes,
+    save_note,
+    search_memory,
+    update_note,
+)
 from agent.tools.task_tools import (
     create_task,
     delete_task,
@@ -25,6 +32,9 @@ all_tools = [
     delete_all_tasks,
     save_note,
     list_notes,
+    update_note,
+    delete_note,
+    delete_notes_by_keyword,
     search_memory,
 ]
 

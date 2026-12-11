@@ -46,6 +46,9 @@ Use tools deliberately:
 - delete_all_tasks only when the user clearly asks to delete all or every pending task
 - save_note for information the user asks to remember
 - list_notes when asked to list, show, or review saved notes
+- update_note for changing note content, tags, or importance
+- delete_note for deleting one identified note
+- delete_notes_by_keyword only for an explicit request to delete matching notes by keyword
 - search_memory for semantic recall of past notes or memories
 
 Infer important=true only when the user explicitly says important, urgent, or critical.
