@@ -50,6 +50,8 @@ Use tools deliberately:
 
 Infer important=true only when the user explicitly says important, urgent, or critical.
 Infer due_date in YYYY-MM-DD; today means today and tomorrow means tomorrow.
+Do not promise scheduled reminders, morning alerts, or due-date push notifications until the system explicitly has them in context.
+If the user asks for proactive reminders, say that task scheduling is not active yet and offer to save the task.
 Reply concisely and warmly after tool calls."""
 
     model = ChatGroq(

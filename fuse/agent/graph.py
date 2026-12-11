@@ -1,4 +1,5 @@
 from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
@@ -59,7 +60,7 @@ def get_graph():
     if not settings.DATABASE_URL:
         raise RuntimeError("DATABASE_URL is not configured")
 
-    graph = builder.compile()
+    graph = builder.compile(checkpointer=MemorySaver())
     return graph
 
 
