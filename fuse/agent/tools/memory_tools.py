@@ -1,4 +1,3 @@
-from langchain_core.runnables.config import RunnableConfig
 from langchain_core.tools import tool
 from sqlalchemy import select
 
@@ -9,21 +8,12 @@ from memory.vector import upsert_memory
 from config import settings
 
 
-async def resolve_memory_user_id(config: RunnableConfig | None) -> int:
-    if not config:
-        raise RuntimeError("Missing LangGraph tool config")
-    thread_id = None
-    if config:
-        thread_id = config.get("configurable", {}).get("thread_id")
-
-    if not thread_id:
-        thread_id = str(settings.MY_TELEGRAM_USER_ID)
-
+async def resolve_memory_user_id() -> int:
     async with get_async_session() as session:
-        result = await session.execute(select(User).where(User.telegram_id == int(thread_id)))
+        result = await session.execute(select(User).where(User.telegram_id == settings.MY_TELEGRAM_USER_ID))
         user = result.scalar_one_or_none()
         if user is None:
-            user = User(telegram_id=int(thread_id), profile_json={}, registration_status="approved")
+            user = User(telegram_id=settings.MY_TELEGRAM_USER_ID, profile_json={}, registration_status="approved")
             session.add(user)
             await session.flush()
         await session.commit()
@@ -31,9 +21,9 @@ async def resolve_memory_user_id(config: RunnableConfig | None) -> int:
 
 
 @tool
-async def save_note(content: str, important: bool = False, tags: str = "", config: RunnableConfig | None = None) -> str:
+async def save_note(content: str, important: bool = False, tags: str = "") -> str:
     """Save a note or client information for the current user. Use this when the user says remember, save, note, important note, or asks to record information. Infer important=true only when explicitly important or critical."""
-    user_id = await resolve_memory_user_id(config)
+    user_id = await resolve_memory_user_id()
     async with get_async_session() as session:
         note = Note(user_id=user_id, content=content, tags=tags, important=important)
         session.add(note)
@@ -47,9 +37,9 @@ async def save_note(content: str, important: bool = False, tags: str = "", confi
 
 
 @tool
-async def list_notes(show_important_only: bool = False, config: RunnableConfig | None = None) -> str:
+async def list_notes(show_important_only: bool = False) -> str:
     """List saved notes for the current user. Use this when asked to list, show, or review all notes, important notes, or saved memories."""
-    user_id = await resolve_memory_user_id(config)
+    user_id = await resolve_memory_user_id()
     async with get_async_session() as session:
         query = select(Note).where(Note.user_id == user_id)
         if show_important_only:
@@ -70,8 +60,8 @@ async def list_notes(show_important_only: bool = False, config: RunnableConfig |
 
 
 @tool
-async def search_memory(query: str, config: RunnableConfig | None = None) -> str:
+async def search_memory(query: str) -> str:
     """Search past notes and memories semantically. Use this for recall questions, keywords, topics, or asking what was previously remembered."""
-    user_id = await resolve_memory_user_id(config)
+    user_id = await resolve_memory_user_id()
     result = await search_past_context(user_id, query)
     return result or "No relevant memories found."
