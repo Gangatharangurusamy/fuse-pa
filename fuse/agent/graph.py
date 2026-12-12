@@ -2,6 +2,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
+import logging
 
 from agent.nodes import llm_node, load_context_node, log_node
 from agent.state import AgentState
@@ -52,7 +53,9 @@ builder.add_edge("log", END)
 def route_after_llm(state: AgentState) -> str:
     last_message = state["messages"][-1]
     if getattr(last_message, "tool_calls", None):
+        logging.info("Fuse routing to tools")
         return "tools"
+    logging.info("Fuse routing directly to log")
     return "log"
 
 

@@ -8,6 +8,8 @@ from gateway.telegram import handle_update, register_webhook, send_message
 from database import connection as database_connection
 from database.models import Base
 from memory.vector import ensure_collection
+from memory.consolidation import run_nightly_consolidation
+from proactivity.triggers import send_morning_briefing, send_evening_checkin, run_heartbeat
 
 
 @asynccontextmanager
@@ -63,18 +65,28 @@ async def telegram_webhook(request: Request, background_tasks: BackgroundTasks):
 
 
 @app.post("/trigger/morning")
-async def trigger_morning(request: Request):
+async def trigger_morning(request: Request, background_tasks: BackgroundTasks):
     validate_trigger(request)
-    return {"status": "not_implemented_yet"}
+    background_tasks.add_task(send_morning_briefing)
+    return {"status": "triggered"}
 
 
 @app.post("/trigger/evening")
-async def trigger_evening(request: Request):
+async def trigger_evening(request: Request, background_tasks: BackgroundTasks):
     validate_trigger(request)
-    return {"status": "not_implemented_yet"}
+    background_tasks.add_task(send_evening_checkin)
+    return {"status": "triggered"}
 
 
 @app.post("/trigger/heartbeat")
-async def trigger_heartbeat(request: Request):
+async def trigger_heartbeat(request: Request, background_tasks: BackgroundTasks):
     validate_trigger(request)
-    return {"status": "not_implemented_yet"}
+    background_tasks.add_task(run_heartbeat)
+    return {"status": "triggered"}
+
+
+@app.post("/trigger/consolidate")
+async def trigger_consolidate(request: Request, background_tasks: BackgroundTasks):
+    validate_trigger(request)
+    background_tasks.add_task(run_nightly_consolidation)
+    return {"status": "triggered"}

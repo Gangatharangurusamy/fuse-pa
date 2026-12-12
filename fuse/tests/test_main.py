@@ -41,10 +41,13 @@ def test_trigger_rejects_invalid_secret():
 
 
 def test_trigger_accepts_valid_secret():
-    response = client.post(
-        "/trigger/morning",
-        headers={"Authorization": f"Bearer {main.settings.TRIGGER_SECRET}"},
-    )
+    from unittest.mock import AsyncMock, patch
+
+    with patch("main.send_morning_briefing", new=AsyncMock()):
+        response = client.post(
+            "/trigger/morning",
+            headers={"Authorization": f"Bearer {main.settings.TRIGGER_SECRET}"},
+        )
 
     assert response.status_code == 200
-    assert response.json() == {"status": "not_implemented_yet"}
+    assert response.json() == {"status": "triggered"}

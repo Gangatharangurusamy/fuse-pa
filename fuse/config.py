@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     QDRANT_URL: str = ""
     QDRANT_API_KEY: str = ""
     JINA_API_KEY: str = ""
+    UPSTASH_REDIS_URL: str = ""
     TRIGGER_SECRET: str = Field(..., min_length=32)
     APP_HOST: str = ""
 

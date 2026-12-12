@@ -1,4 +1,5 @@
 from datetime import date
+import logging
 
 from langchain_groq import ChatGroq
 
@@ -48,7 +49,7 @@ Use tools deliberately:
 - list_notes when asked to list, show, or review saved notes
 - update_note for changing note content, tags, or importance
 - delete_note for deleting one identified note
-- delete_notes_by_keyword only for an explicit request to delete matching notes by keyword
+- delete_notes_by_keyword MUST be called for explicit requests to delete notes containing a keyword or name, for example "delete all notes named Praveen" or "delete notes about Rahul". Pass the exact keyword as keyword; do not answer by saying deletion is unavailable
 - search_memory for semantic recall of past notes or memories
 
 Infer important=true only when the user explicitly says important, urgent, or critical.
@@ -65,6 +66,11 @@ Reply concisely and warmly after tool calls."""
 
     messages = [{"role": "system", "content": system_prompt}, *state["messages"]]
     response = await model.ainvoke(messages)
+    tool_calls = getattr(response, "tool_calls", None)
+    if tool_calls:
+        logging.info("Fuse tool calls: %s", [call.get("name") for call in tool_calls])
+    else:
+        logging.info("Fuse tool calls: none")
     return {"messages": [response]}
 
 
