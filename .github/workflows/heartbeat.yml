@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Trigger heartbeat
         run: |
-          curl --fail --show-error --request POST \
+          curl --fail-with-body --show-error --include --request POST \
             "${{ secrets.RENDER_APP_URL }}/trigger/heartbeat" \
             --header "Authorization: Bearer ${{ secrets.TRIGGER_SECRET }}" \
             --header "Content-Type: application/json"
