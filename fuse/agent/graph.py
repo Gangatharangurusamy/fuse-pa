@@ -18,6 +18,7 @@ from agent.tools.task_tools import (
     create_task,
     delete_task,
     delete_all_tasks,
+    list_completed_tasks,
     list_pending_tasks,
     mark_task_done,
     update_task,
@@ -27,6 +28,7 @@ from config import settings
 all_tools = [
     create_task,
     list_pending_tasks,
+    list_completed_tasks,
     mark_task_done,
     update_task,
     delete_task,

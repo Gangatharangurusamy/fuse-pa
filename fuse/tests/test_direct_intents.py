@@ -5,6 +5,7 @@ def test_required_tools_are_registered():
     names = {tool.name for tool in all_tools}
     assert "create_task" in names
     assert "list_pending_tasks" in names
+    assert "list_completed_tasks" in names
     assert "save_note" in names
     assert "list_notes" in names
     assert "search_memory" in names

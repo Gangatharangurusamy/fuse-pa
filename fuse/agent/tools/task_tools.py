@@ -158,3 +158,29 @@ async def delete_all_tasks(important_only: bool = False) -> str:
             await session.delete(task)
         await session.commit()
         return f"Deleted {len(tasks)} pending task(s)."
+
+@tool
+async def list_completed_tasks(limit: int = 20) -> str:
+    """List completed tasks for the current user. Use this when asked to show completed, finished, done, or previously completed tasks."""
+    user_id = await resolve_current_user_id()
+    async with get_async_session() as session:
+        result = await session.execute(
+            select(Task)
+            .where(Task.user_id == user_id, Task.done.is_(True))
+            .order_by(Task.done_at.desc().nulls_last(), Task.created_at.desc())
+            .limit(limit)
+        )
+        tasks = result.scalars().all()
+
+    if not tasks:
+        return "No completed tasks."
+
+    lines = ["Completed tasks:"]
+    for task in tasks:
+        marker = "⭐ " if task.important else ""
+        due = f" — due {task.due_date.isoformat()}" if task.due_date else ""
+        completed = " — completed: unknown"
+        if task.done_at:
+            completed = f" — completed {task.done_at.astimezone().strftime('%Y-%m-%d %H:%M')}"
+        lines.append(f"- [{task.id}] {marker}{task.title}{due}{completed}")
+    return "\n".join(lines)
