@@ -85,6 +85,22 @@ async def handle_update(update: dict, settings) -> str | None:
             return "I hit a temporary issue while processing that request. Please try again in a moment."
 
     if message.message_type == "voice":
-        return "Voice notes coming in the next update!"
+        from agent.tools.voice_tools import transcribe_voice_note
+        from agent.graph import run_agent
+
+        file_id = message.raw.get("voice", {}).get("file_id")
+        if not file_id:
+            return "I could not read that voice note. Please try again."
+
+        transcribed = await transcribe_voice_note(file_id)
+        if not transcribed:
+            return "I could not transcribe that voice note. Please try again or send text."
+
+        try:
+            return await run_agent(message.user_id, message.chat_id, f"[Voice note]: {transcribed}")
+        except Exception:
+            logging.error("Voice LangGraph processing failed")
+            logging.error(traceback.format_exc())
+            return "I transcribed the voice note, but could not process it. Please try again."
 
     return None

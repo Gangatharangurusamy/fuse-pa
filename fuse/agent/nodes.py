@@ -52,6 +52,9 @@ Use tools deliberately:
 - delete_note for deleting one identified note
 - delete_notes_by_keyword MUST be called for explicit requests to delete notes containing a keyword or name, for example "delete all notes named Praveen" or "delete notes about Rahul". Pass the exact keyword as keyword; do not answer by saying deletion is unavailable
 - search_memory for semantic recall of past notes or memories
+- list_todays_events for today's Google Calendar schedule
+- list_upcoming_events for future Google Calendar events
+- create_calendar_event for creating a meeting or calendar appointment
 
 Infer important=true only when the user explicitly says important, urgent, or critical.
 Infer due_date in YYYY-MM-DD; today means today and tomorrow means tomorrow.

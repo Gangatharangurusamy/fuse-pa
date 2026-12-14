@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     QDRANT_API_KEY: str = ""
     JINA_API_KEY: str = ""
     UPSTASH_REDIS_URL: str = ""
+    GOOGLE_CREDENTIALS_PATH: str = ""
+    GOOGLE_TOKEN_PATH: str = ""
+    GOOGLE_CALENDAR_ID: str = "primary"
     TRIGGER_SECRET: str = Field(..., min_length=32)
     APP_HOST: str = ""
 

@@ -6,6 +6,11 @@ import logging
 
 from agent.nodes import llm_node, load_context_node, log_node
 from agent.state import AgentState
+from agent.tools.calendar_tools import (
+    create_calendar_event,
+    list_todays_events,
+    list_upcoming_events,
+)
 from agent.tools.memory_tools import (
     delete_note,
     delete_notes_by_keyword,
@@ -39,6 +44,9 @@ all_tools = [
     delete_note,
     delete_notes_by_keyword,
     search_memory,
+    create_calendar_event,
+    list_todays_events,
+    list_upcoming_events,
 ]
 
 builder = StateGraph(AgentState)
