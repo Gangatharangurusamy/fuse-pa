@@ -19,6 +19,40 @@ async def get_owner() -> User | None:
         return result.scalar_one_or_none()
 
 
+def today_ist() -> date:
+    return datetime.now(IST).date()
+
+
+async def load_pending_tasks(session, user_id: int) -> list[Task]:
+    result = await session.execute(
+        select(Task)
+        .where(Task.user_id == user_id, Task.done.is_(False))
+        .order_by(Task.due_date.asc().nulls_last(), Task.important.desc(), Task.title.asc())
+    )
+    return result.scalars().all()
+
+
+def format_pending_tasks(tasks: list[Task], today: date) -> str:
+    groups = (
+        ("Overdue", [t for t in tasks if t.due_date and t.due_date < today], True),
+        ("Due today", [t for t in tasks if t.due_date == today], False),
+        ("Upcoming", [t for t in tasks if t.due_date and t.due_date > today], True),
+        ("No due date", [t for t in tasks if t.due_date is None], False),
+    )
+
+    sections = []
+    for title, group, show_due in groups:
+        if not group:
+            continue
+        lines = [f"{title}:"]
+        for task in group:
+            marker = "⭐ " if task.important else ""
+            due = f" (due {task.due_date.isoformat()})" if show_due and task.due_date else ""
+            lines.append(f"• {marker}{task.title}{due}")
+        sections.append("\n".join(lines))
+    return "\n\n".join(sections)
+
+
 async def send_morning_briefing() -> None:
     async with get_async_session() as session:
         user_result = await session.execute(select(User).where(User.telegram_id == settings.MY_TELEGRAM_USER_ID))
@@ -26,31 +60,19 @@ async def send_morning_briefing() -> None:
         if user is None:
             return
 
-        today = date.today()
-        task_result = await session.execute(
-            select(Task)
-            .where(Task.user_id == user.id, Task.done.is_(False))
-            .where((Task.due_date.is_(None)) | (Task.due_date >= today))
-            .order_by(Task.important.desc(), Task.due_date.asc().nulls_last())
-            .limit(10)
-        )
-        tasks = task_result.scalars().all()
+        tasks = await load_pending_tasks(session, user.id)
 
-    now = datetime.now(IST)
-    message = f"Good morning! Today is {now.strftime('%A, %d %B %Y')}.\n\n"
+    today = today_ist()
+    message = f"Good morning! Today is {datetime.now(IST).strftime('%A, %d %B %Y')}.\n\n"
     if not tasks:
         message += "No pending tasks. Have a productive day!"
     else:
-        message += "Today's priorities:\n"
-        for index, task in enumerate(tasks, start=1):
-            marker = "⭐ " if task.important else ""
-            due = f" — due {task.due_date.isoformat()}" if task.due_date else ""
-            message += f"{index}. {marker}{task.title}{due}\n"
+        message += f"You have {len(tasks)} pending task(s):\n\n{format_pending_tasks(tasks, today)}"
 
     await send_message(settings.TELEGRAM_BOT_TOKEN, settings.MY_TELEGRAM_USER_ID, message)
 
     async with get_async_session() as session:
-        session.add(DailyLog(user_id=user.id, role="assistant", content=message, log_date=date.today()))
+        session.add(DailyLog(user_id=user.id, role="assistant", content=message, log_date=today))
         await session.commit()
 
 
@@ -61,25 +83,22 @@ async def send_evening_checkin() -> None:
         if user is None:
             return
 
-        task_result = await session.execute(
-            select(Task)
-            .where(Task.user_id == user.id, Task.done.is_(False), Task.due_date == date.today())
-            .order_by(Task.important.desc(), Task.title.asc())
-        )
-        tasks = task_result.scalars().all()
+        tasks = await load_pending_tasks(session, user.id)
 
+    today = today_ist()
     if not tasks:
-        message = "Evening check-in! Nothing is due today. How did your day go?"
+        message = "Evening check-in! No pending tasks. How did your day go?"
     else:
-        message = "Evening check-in! These were due today:\n"
-        for task in tasks:
-            message += f"• {'⭐ ' if task.important else ''}{task.title}\n"
-        message += "\nReply with the task name if you completed it."
+        message = (
+            f"Evening check-in! You have {len(tasks)} pending task(s):\n\n"
+            f"{format_pending_tasks(tasks, today)}\n\n"
+            "Reply with the task name if you completed it."
+        )
 
     await send_message(settings.TELEGRAM_BOT_TOKEN, settings.MY_TELEGRAM_USER_ID, message)
 
     async with get_async_session() as session:
-        session.add(DailyLog(user_id=user.id, role="assistant", content=message, log_date=date.today()))
+        session.add(DailyLog(user_id=user.id, role="assistant", content=message, log_date=today))
         await session.commit()
 
 

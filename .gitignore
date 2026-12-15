@@ -14,3 +14,7 @@ venv/
 .DS_Store
 .vscode/
 Docs/
+
+secrets/
+google_token.json
+credentials.json
