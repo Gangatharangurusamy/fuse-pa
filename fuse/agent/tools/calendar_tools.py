@@ -1,5 +1,6 @@
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
+import json
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -13,11 +14,16 @@ IST = ZoneInfo("Asia/Kolkata")
 
 
 def get_calendar_service():
-    if not settings.GOOGLE_CREDENTIALS_PATH:
-        raise RuntimeError("GOOGLE_CREDENTIALS_PATH is not configured")
-
     creds = None
-    if settings.GOOGLE_TOKEN_PATH:
+
+    if settings.GOOGLE_TOKEN_JSON:
+        try:
+            token_info = json.loads(settings.GOOGLE_TOKEN_JSON)
+            creds = Credentials.from_authorized_user_info(token_info, SCOPES)
+        except Exception:
+            creds = None
+
+    if creds is None and settings.GOOGLE_TOKEN_PATH:
         try:
             creds = Credentials.from_authorized_user_file(settings.GOOGLE_TOKEN_PATH, SCOPES)
         except Exception:
@@ -28,8 +34,9 @@ def get_calendar_service():
 
     if creds.expired and creds.refresh_token:
         creds.refresh(Request())
-        with open(settings.GOOGLE_TOKEN_PATH, "w", encoding="utf-8") as token_file:
-            token_file.write(creds.to_json())
+        if settings.GOOGLE_TOKEN_PATH:
+            with open(settings.GOOGLE_TOKEN_PATH, "w", encoding="utf-8") as token_file:
+                token_file.write(creds.to_json())
 
     return build("calendar", "v3", credentials=creds)
 
